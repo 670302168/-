@@ -12,5 +12,5 @@ echo.
 echo 1688AI 智能商业中枢正在启动...
 echo 浏览器打开：http://127.0.0.1:8765
 echo 按 Ctrl+C 可停止服务。
-python server\app.py
+python -m server.app
 pause
