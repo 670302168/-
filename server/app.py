@@ -17,6 +17,7 @@ from server.browser_bridge import browser_api
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
 DEFAULT_DB = ROOT / "data" / "1688ai.sqlite3"
+APP_VERSION = "1.6-dev"
 NUMERIC_FIELDS = ("views", "clicks", "orders", "units", "revenue", "price", "cost",
                   "shipping", "fees", "refundRate", "competitorCount")
 
@@ -98,7 +99,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def health():
         with closing(connect()) as db, db:
             count = db.execute("SELECT COUNT(*) FROM product_observations").fetchone()[0]
-        return jsonify(ok=True, database="sqlite", observations=count)
+        return jsonify(ok=True, appVersion=APP_VERSION, database="sqlite", observations=count)
 
     @app.post("/api/import")
     def import_records():
