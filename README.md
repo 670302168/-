@@ -5,7 +5,7 @@
 ## 当前版本
 
 - **V1.1-dev：** 首批可运行前端与工作流/智能体交互原型。
-- **技术路线：** 原生 HTML/CSS/JavaScript 前端；后续本地服务采用 Python 3.11+、FastAPI/Flask（二选一评估）、SQLite。
+- **技术路线：** 原生 HTML/CSS/JavaScript 前端；Python 3.11+、Flask 本地服务、SQLite 数据库。
 - **运行：** Windows 双击根目录 `run_windows.bat`，首次启动自动创建虚拟环境并安装 Flask；访问 `http://127.0.0.1:8765`。
 - **数据状态：** 演示任务与样例数据，不代表已连接 1688、拼多多、淘宝、抖音等平台，也不代表真实 AI 推理或实时经营数据。
 
