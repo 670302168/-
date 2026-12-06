@@ -5,7 +5,7 @@
 Windows 双击仓库根目录的 `run_windows.bat`。首次启动会创建 Python 虚拟环境并安装 Flask；随后访问：
 
 - 工作台：`http://127.0.0.1:8765/`
-- 分时选品雷达：`http://127.0.0.1:8765/selection-radar`
+- 分时选品雷达：`http://127.0.0.1:8765/selection-radar`\n- 店铺运营中心：`http://127.0.0.1:8765/store-operations`
 - 健康检查：`http://127.0.0.1:8765/api/health`
 
 默认只监听本机回环地址，不会把本地经营数据暴露到局域网或公网。数据库默认位于 `data/1688ai.sqlite3`，已加入 Git 忽略规则。可用环境变量 `1688AI_DATABASE` 指定其他数据库路径。
