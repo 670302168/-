@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>店铺运营中心 · 1688AI</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#121c2e;--line:#2a3956;--text:#edf2ff;--muted:#91a2bf;--accent:#8275ff;--cyan:#52d6e6;--warn:#f4c46c;--green:#5bd5a7}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% -20%,#2b285a,transparent 42%),var(--bg);color:var(--text);font:14px/1.55 "Microsoft YaHei",system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:25px}.top,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.top{margin-bottom:20px}.top a{color:#b9c7e7;text-decoration:none}.hero,.card{border:1px solid var(--line);background:linear-gradient(145deg,#162139,#101827);border-radius:15px;padding:18px;margin-bottom:14px}.hero{background:linear-gradient(110deg,#25234f,#173346)}h1{margin:0 0 5px;font-size:25px}.muted,.note{color:var(--muted)}.note{font-size:12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.form input,.form select,.form textarea,select{width:100%;background:#0b1424;border:1px solid #354664;color:white;border-radius:8px;padding:10px}.form textarea{min-height:70px;grid-column:1/-1}.btn{background:linear-gradient(110deg,#7868f4,#438fe2);border:0;color:white;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:600}.btn.secondary{background:#1c2a43;border:1px solid #3b4d70}.btn:disabled{opacity:.45;cursor:not-allowed}.item{border-bottom:1px solid #293853;padding:12px 0}.item:last-child{border:0}.tag{display:inline-block;border:1px solid #435478;border-radius:20px;padding:3px 8px;color:#aabce0;font-size:11px}.warn{color:var(--warn)}.good{color:var(--green)}.empty{padding:20px;text-align:center;border:1px dashed #405273;border-radius:10px;color:var(--muted)}@media(max-width:800px){main{padding:14px}.grid{grid-template-columns:1fr}.form{grid-template-columns:1fr}.form textarea{grid-column:auto}}
+</style></head><body><main>
+<div class="top"><a href="/">← 返回 AI 工作台</a><span class="tag" id="connectionState">本地运营数据中心</span></div>
+<section class="hero"><h1>店铺运营中心</h1><div class="muted">店铺档案 · 商品链接 · 竞品对比 · 优化建议 · 审批与执行审计</div><p class="note">当前先支持手动录入/导入的数据管理。正式绑定店铺、自动同步和平台内修改需完成各平台官方授权及接口适配。</p></section>
+<div class="grid">
+<section class="card"><h3>绑定店铺档案</h3><div class="form">
+<select id="platform"><option value="pdd">拼多多</option><option value="taobao">淘宝/天猫</option><option value="douyin">抖音电商</option><option value="1688">1688</option><option value="jd">京东</option><option value="kuaishou">快手</option><option value="ozon">Ozon</option></select>
+<input id="storeName" placeholder="店铺名称">
+<input id="externalStoreId" placeholder="店铺 ID（可选）">
+<button class="btn" id="addStore">添加店铺档案</button></div><p class="note">添加档案不等于平台授权成功；不会要求你把密码或验证码交给本地页面。</p><div id="stores" class="empty">暂无店铺档案</div></section>
+<section class="card"><h3>录入本店商品链接</h3><div class="form">
+<select id="listingStore"><option value="">选择店铺</option></select>
+<input id="productId" placeholder="平台商品 ID">
+<input id="title" placeholder="商品标题">
+<input id="price" type="number" min="0" step="0.01" placeholder="当前售价">
+<input id="stock" type="number" min="0" step="1" placeholder="库存（可选）">
+<input id="category" placeholder="商品类目">
+<input id="productUrl" placeholder="商品链接 URL">
+<textarea id="description" placeholder="商品详情描述（可选）"></textarea>
+<button class="btn" id="addListing">保存商品档案</button></div></section>
+</div>
+<section class="card"><div class="row"><h3>本店商品与竞品数据</h3><button class="btn secondary" id="refresh">刷新数据</button></div><div id="listings" class="empty">暂无商品</div></section>
+<section class="card"><h3>竞品录入</h3><div class="form">
+<select id="competitorListing"><option value="">选择本店商品</option></select>
+<input id="competitorName" placeholder="竞品店铺名称">
+<input id="competitorProductId" placeholder="竞品商品 ID（可选）">
+<input id="competitorTitle" placeholder="竞品标题">
+<input id="competitorPrice" type="number" min="0" step="0.01" placeholder="竞品价格">
+<input id="competitorUrl" placeholder="竞品链接（可选）">
+<button class="btn" id="addCompetitor">保存竞品数据</button></div></section>
+<section class="card"><div class="row"><h3>链接优化建议与审批</h3><button class="btn secondary" id="refreshSuggestions">刷新建议</button></div><div id="suggestions" class="empty">生成建议后在这里确认</div></section>
+<section class="card"><h3>操作审计</h3><div id="audit" class="empty">暂无操作记录</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,options={}){const r=await fetch(path,{headers:{"Content-Type":"application/json",...(options.headers||{})},...options});const d=await r.json();if(!r.ok)throw new Error(d.error||"请求失败");return d}
+let stores=[],listings=[];
+function storeOptions(){ $("listingStore").innerHTML='<option value="">选择店铺</option>'+stores.map(s=>'<option value="'+s.id+'">'+esc(s.platform)+' · '+esc(s.store_name)+'</option>').join("");}
+function listingOptions(){const opts=listings.map(x=>'<option value="'+x.id+'">'+esc(x.platform)+' · '+esc(x.title)+'</option>').join("");$("competitorListing").innerHTML='<option value="">选择本店商品</option>'+opts;}
+async function refresh(){
+ const [s,l]=await Promise.all([api("/api/stores"),api("/api/listings")]);stores=s.stores;listings=l.listings;
+ $("stores").innerHTML=stores.length?stores.map(x=>'<div class="item"><b>'+esc(x.store_name)+'</b><div class="note">'+esc(x.platform)+' · '+esc(x.external_store_id||"未填写店铺ID")+' · '+(x.connection_status==="connected"?"已授权":"仅本地档案，未授权")+'</div></div>').join(""):'<div class="empty">暂无店铺档案</div>';
+ storeOptions();listingOptions();
+ $("listings").innerHTML=listings.length?listings.map(x=>'<div class="item"><div class="row"><b>'+esc(x.title)+'</b><span class="tag">'+esc(x.platform)+'</span></div><div class="note">商品ID '+esc(x.platform_product_id)+' · 售价 '+(x.price??"未填写")+' · 库存 '+(x.stock??"未填写")+'</div><div class="note">'+esc(x.product_url)+'</div><button class="btn secondary" data-generate="'+x.id+'">分析并生成优化建议</button></div>').join(""):'<div class="empty">请先添加店铺和商品档案</div>';
+ $("listings").querySelectorAll("[data-generate]").forEach(b=>b.addEventListener("click",async()=>{try{const d=await api("/api/listings/"+b.dataset.generate+"/recommendations/generate",{method:"POST",body:"{}"});await refreshSuggestions();alert("已生成 "+d.recommendations.length+" 条建议");}catch(e){alert(e.message)}}));
+ await refreshSuggestions();await refreshAudit();
+}
+async function refreshSuggestions(){
+ const d=await api("/api/recommendations");const rows=d.recommendations;
+ $("suggestions").innerHTML=rows.length?rows.map(x=>'<div class="item"><div class="row"><b>'+esc(x.listing_title)+' · '+esc(x.field)+'</b><span class="tag">'+esc(x.status)+'</span></div><div class="note">'+esc(x.platform)+' / '+esc(x.store_name)+' / 商品ID '+esc(x.platform_product_id)+'</div><p>'+esc(x.rationale)+'</p><div class="note">竞品证据：'+esc(JSON.stringify(x.evidence))+'</div>'+(x.field==="title"||x.field==="description"?'<textarea id="approved-'+x.id+'" placeholder="填写你确认后的完整内容">'+esc(x.suggested_value||"")+'</textarea><button class="btn" data-approve="'+x.id+'" '+(x.status!=="pending"?"disabled":"")+'>确认建议</button>':'<p class="warn">价格只作参考，不自动改价。</p>')+(x.status==="approved"?'<button class="btn secondary" data-apply="'+x.id+'">尝试执行（需官方接口）</button>':"")+'</div>').join(""):'<div class="empty">暂无建议。先为商品录入竞品，再点击“分析并生成优化建议”。</div>';
+ $("suggestions").querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",async()=>{try{const value=$("approved-"+b.dataset.approve).value;await api("/api/recommendations/"+b.dataset.approve+"/approve",{method:"POST",body:JSON.stringify({approvedValue:value})});await refreshSuggestions();alert("已审批，尚未修改平台商品。");}catch(e){alert(e.message)}}));
+ $("suggestions").querySelectorAll("[data-apply]").forEach(b=>b.addEventListener("click",async()=>{try{const d=await api("/api/recommendations/"+b.dataset.apply+"/apply",{method:"POST",body:"{}"});alert(d.message||"执行请求已返回");}catch(e){alert(e.message)}}));
+}
+async function refreshAudit(){const d=await api("/api/audit");$("audit").innerHTML=d.events.length?d.events.map(x=>'<div class="item"><b>'+esc(x.action)+'</b><div class="note">'+esc(x.created_at)+' · '+esc(x.detail_json)+'</div></div>').join(""):'<div class="empty">暂无操作记录</div>';}
+$("addStore").onclick=async()=>{try{await api("/api/stores",{method:"POST",body:JSON.stringify({platform:$("platform").value,storeName:$("storeName").value,externalStoreId:$("externalStoreId").value})});$("storeName").value="";await refresh();}catch(e){alert(e.message)}};
+$("addListing").onclick=async()=>{try{const id=$("listingStore").value;if(!id)throw new Error("请先选择店铺");await api("/api/stores/"+id+"/listings",{method:"POST",body:JSON.stringify({productId:$("productId").value,title:$("title").value,price:$("price").value===""?null:Number($("price").value),stock:$("stock").value===""?null:Number($("stock").value),category:$("category").value,productUrl:$("productUrl").value,description:$("description").value})});await refresh();}catch(e){alert(e.message)}};
+$("addCompetitor").onclick=async()=>{try{const id=$("competitorListing").value;if(!id)throw new Error("请先选择本店商品");await api("/api/listings/"+id+"/competitors",{method:"POST",body:JSON.stringify({competitorName:$("competitorName").value,competitorProductId:$("competitorProductId").value,title:$("competitorTitle").value,price:$("competitorPrice").value===""?null:Number($("competitorPrice").value),productUrl:$("competitorUrl").value})});alert("竞品数据已保存");}catch(e){alert(e.message)}};
+$("refresh").onclick=()=>refresh().catch(e=>alert(e.message));$("refreshSuggestions").onclick=()=>refreshSuggestions().catch(e=>alert(e.message));refresh().catch(e=>alert("本地服务未连接："+e.message));
+</script></body></html>
