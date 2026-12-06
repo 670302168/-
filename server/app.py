@@ -165,6 +165,130 @@ def create_app(test_config: dict | None = None) -> Flask:
             """, values)
         return jsonify(ok=True, batchId=batch_id, imported=len(prepared)), 201
 
+    @app.post("/api/import-xlsx")
+    def import_xlsx():
+        uploaded = request.files.get("file")
+        if uploaded is None or not uploaded.filename:
+            return jsonify(error="请选择 XLSX 文件"), 400
+        if not uploaded.filename.lower().endswith(".xlsx"):
+            return jsonify(error="目前仅支持 .xlsx 格式的 Excel 文件"), 400
+        platform_override = str(request.form.get("platform", "")).strip()
+        try:
+            from io import BytesIO
+            from openpyxl import load_workbook
+            workbook = load_workbook(BytesIO(uploaded.read()), read_only=True, data_only=True)
+            sheet = workbook.active
+            iterator = sheet.iter_rows(values_only=True)
+            headers = next(iterator, None)
+            if not headers:
+                return jsonify(error="Excel 工作表为空"), 400
+            header_names = [str(x).strip() if x is not None else "" for x in headers]
+            if any(not x for x in header_names):
+                return jsonify(error="Excel 首行存在空表头，请先补全字段名称"), 400
+            aliases = {
+                "platform": ["platform", "平台", "店铺平台", "渠道"],
+                "productId": ["productId", "商品ID", "商品id", "商品编号", "宝贝ID", "货品ID", "商品编码", "item_id"],
+                "title": ["title", "商品标题", "商品名称", "宝贝标题", "产品名称", "名称"],
+                "observedAt": ["observedAt", "统计时间", "日期", "时间", "数据日期", "创建时间", "支付日期"],
+                "category": ["category", "类目", "商品类目", "一级类目", "分类"],
+                "views": ["views", "曝光量", "展现量", "浏览量", "访客数", "商品访客数"],
+                "clicks": ["clicks", "点击量", "商品点击量", "点击人数"],
+                "orders": ["orders", "订单数", "支付订单数", "成交订单数", "下单数"],
+                "units": ["units", "销量", "成交件数", "支付件数", "商品销量"],
+                "revenue": ["revenue", "成交金额", "支付金额", "销售额", "实收金额", "GMV"],
+                "price": ["price", "售价", "商品价格", "成交均价", "客单价"],
+                "cost": ["cost", "采购成本", "供货价", "成本价", "拿货价"],
+                "shipping": ["shipping", "运费", "物流成本", "单件运费"],
+                "fees": ["fees", "平台费用", "佣金", "手续费", "单件费用"],
+                "refundRate": ["refundRate", "退款率", "退款比例", "售后退款率"],
+                "competitorCount": ["competitorCount", "竞品数", "竞争商品数", "同类商品数"],
+                "currency": ["currency", "币种", "货币"],
+                "source": ["source", "数据来源", "来源"],
+            }
+            header_lookup = {name.lower().replace(" ", "").replace("_", ""): i for i, name in enumerate(header_names)}
+            positions = {}
+            for field, names in aliases.items():
+                for name in names:
+                    key = name.lower().replace(" ", "").replace("_", "")
+                    if key in header_lookup:
+                        positions[field] = header_lookup[key]
+                        break
+            records = []
+            for row_number, values in enumerate(iterator, start=2):
+                if not any(value is not None and str(value).strip() for value in values):
+                    continue
+                record = {}
+                for field, position in positions.items():
+                    value = values[position] if position < len(values) else None
+                    if value is not None:
+                        if field == "observedAt" and hasattr(value, "isoformat"):
+                            value = value.isoformat()
+                        record[field] = value
+                if platform_override:
+                    record["platform"] = platform_override
+                if record.get("observedAt") and len(str(record["observedAt"])) == 10:
+                    record["observedAt"] = str(record["observedAt"]) + "T12:00:00"
+                for field in NUMERIC_FIELDS:
+                    value = record.get(field)
+                    if value in (None, ""):
+                        record[field] = None
+                    else:
+                        try:
+                            if isinstance(value, bool):
+                                raise ValueError()
+                            number = float(str(value).replace(",", "").replace("￥", "").replace("¥", "").replace("%", "").strip())
+                            if not __import__("math").isfinite(number):
+                                raise ValueError()
+                            if field == "refundRate" and number > 1 and number <= 100:
+                                number /= 100
+                            record[field] = number
+                        except (TypeError, ValueError):
+                            return jsonify(error=f"Excel 第 {row_number} 行字段 {field} 不是有效数字"), 400
+                if not record.get("platform") or not record.get("productId") or not record.get("title") or not record.get("observedAt"):
+                    continue
+                try:
+                    datetime.fromisoformat(str(record["observedAt"]).replace("Z", "+00:00"))
+                except ValueError:
+                    return jsonify(error=f"Excel 第 {row_number} 行日期格式无效"), 400
+                record.setdefault("category", "")
+                record.setdefault("currency", "")
+                record.setdefault("source", "用户导入 XLSX")
+                records.append(record)
+            workbook.close()
+        except Exception as exc:
+            return jsonify(error=f"读取 Excel 失败：{type(exc).__name__}: {exc}"), 400
+
+        if not records:
+            return jsonify(error="没有找到包含平台、商品ID、标题和日期的有效数据行；可在导入时指定平台"), 400
+        if len(records) > 20000:
+            return jsonify(error="单批最多导入 20000 行，请拆分文件"), 413
+        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        platform_names = sorted({str(x["platform"]) for x in records})
+        platform_label = platform_names[0] if len(platform_names) == 1 else "多平台"
+        with closing(connect()) as db, db:
+            cursor = db.execute(
+                "INSERT INTO import_batches(source_name, platform, row_count, imported_at) VALUES(?,?,?,?)",
+                (uploaded.filename[:255], platform_label, len(records), now),
+            )
+            batch_id = cursor.lastrowid
+            values = [(
+                batch_id, str(row["platform"]), str(row["productId"]), str(row["title"]),
+                str(row["observedAt"]), str(row.get("category") or ""),
+                row.get("views"), row.get("clicks"), row.get("orders"), row.get("units"),
+                row.get("revenue"), row.get("price"), row.get("cost"), row.get("shipping"),
+                row.get("fees"), row.get("refundRate"), row.get("competitorCount"),
+                str(row.get("currency") or ""), str(row.get("source") or "用户导入 XLSX"),
+                json.dumps(row, ensure_ascii=False, separators=(",", ":")),
+            ) for row in records]
+            db.executemany("""
+                INSERT INTO product_observations(
+                    batch_id, platform, product_id, title, observed_at, category,
+                    views, clicks, orders, units, revenue, price, cost, shipping, fees,
+                    refund_rate, competitor_count, currency, source, raw_json
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """, values)
+        return jsonify(ok=True, batchId=batch_id, imported=len(records)), 201
+
     @app.get("/api/products")
     def products():
         limit = min(max(request.args.get("limit", default=5000, type=int) or 5000, 1), 20000)
