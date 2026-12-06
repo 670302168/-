@@ -15,6 +15,7 @@ from server.batch_listing import batch_api, install_batch_listing
 from server.browser_bridge import browser_api
 from server.opportunity_engine import build_opportunities
 from server.competitor_research import install_competitor_research, summarize_competitors
+from server.competitor_matcher import match_competitors
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
@@ -407,6 +408,42 @@ def create_app(test_config: dict | None = None) -> Flask:
                 params,
             ).fetchall()
         return jsonify(**summarize_competitors([dict(row) for row in rows]))
+
+    @app.get("/api/competitors/matches")
+    def competitor_matches():
+        platform = request.args.get("platform", "all")
+        limit = max(1, min(request.args.get("limit", default=100, type=int) or 100, 500))
+        try:
+            min_score = float(request.args.get("min_score", "0.30"))
+            if not 0 <= min_score <= 1:
+                raise ValueError()
+        except ValueError:
+            return jsonify(error="min_score 必须是 0 到 1 之间的小数"), 400
+        own_where = "WHERE p.id = (SELECT MAX(p2.id) FROM product_observations p2 WHERE p2.platform=p.platform AND p2.product_id=p.product_id)"
+        comp_where = ""
+        params = []
+        if platform != "all":
+            own_where += " AND p.platform=?"
+            comp_where = "WHERE platform=?"
+            params.append(platform)
+        with closing(connect()) as db, db:
+            own_rows = db.execute(
+                "SELECT platform, product_id, title, category, price, cost "
+                "FROM product_observations p " + own_where + " ORDER BY platform, title LIMIT 10000",
+                params,
+            ).fetchall()
+            competitor_rows = db.execute(
+                "SELECT platform, product_id, title, category, seller_name, price, displayed_sales, "
+                "review_count, observed_at, product_url, source FROM competitor_snapshots "
+                + comp_where + " ORDER BY observed_at DESC LIMIT 20000",
+                params if comp_where else [],
+            ).fetchall()
+        result = match_competitors(
+            [dict(row) for row in own_rows],
+            [dict(row) for row in competitor_rows],
+            min_score=min_score, limit=limit,
+        )
+        return jsonify(**result)
 
     @app.get("/api/summary")
     def summary():
