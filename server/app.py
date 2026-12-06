@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -36,7 +37,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         return conn
 
     def initialize() -> None:
-        with connect() as db:
+        with closing(connect()) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS import_batches (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,7 +86,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.get("/api/health")
     def health():
-        with connect() as db:
+        with closing(connect()) as db, db:
             count = db.execute("SELECT COUNT(*) FROM product_observations").fetchone()[0]
         return jsonify(ok=True, database="sqlite", observations=count)
 
@@ -128,7 +129,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         platforms = sorted({str(x["platform"]) for x in prepared})
         platform_label = platforms[0] if len(platforms) == 1 else "多平台"
         now = datetime.now().astimezone().isoformat(timespec="seconds")
-        with connect() as db:
+        with closing(connect()) as db, db:
             cursor = db.execute(
                 "INSERT INTO import_batches(source_name, platform, row_count, imported_at) VALUES(?,?,?,?)",
                 (str(payload.get("sourceName", ""))[:255], platform_label, len(prepared), now),
@@ -164,7 +165,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             where = "WHERE platform = ?"
             params.append(platform)
         params.append(limit)
-        with connect() as db:
+        with closing(connect()) as db, db:
             rows = db.execute(f"""
                 SELECT raw_json FROM product_observations {where}
                 ORDER BY observed_at DESC, id DESC LIMIT ?
@@ -173,7 +174,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.get("/api/summary")
     def summary():
-        with connect() as db:
+        with closing(connect()) as db, db:
             row = db.execute("""
                 SELECT COUNT(*) AS observations,
                        COUNT(DISTINCT platform) AS platforms,
