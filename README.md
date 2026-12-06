@@ -6,7 +6,7 @@
 
 - **V1.1-dev：** 首批可运行前端与工作流/智能体交互原型。
 - **技术路线：** 原生 HTML/CSS/JavaScript 前端；后续本地服务采用 Python 3.11+、FastAPI/Flask（二选一评估）、SQLite。
-- **运行：** 直接打开 `app/index.html` 即可体验当前前端原型，无需安装依赖。
+- **运行：** Windows 双击根目录 `run_windows.bat`，首次启动自动创建虚拟环境并安装 Flask；访问 `http://127.0.0.1:8765`。
 - **数据状态：** 演示任务与样例数据，不代表已连接 1688、拼多多、淘宝、抖音等平台，也不代表真实 AI 推理或实时经营数据。
 
 ## 本次实现
@@ -69,3 +69,14 @@ npm test
 - 数字解析错误显示具体行号；CSV 未闭合引号、空表头会拒绝导入。
 - 详细字段别名与限制见 `docs/CSV-IMPORT-MAPPING.md`。
 - 本轮同时修复趋势分析筛选区域的 DOM 选择器问题。
+
+
+## 本地 SQLite 数据中心（V1.3-dev）
+
+- 新增 Flask 本地服务：`server/app.py`，默认仅监听 `127.0.0.1:8765`。
+- 分时选品雷达可将 CSV 归一化记录写入 SQLite，并在再次打开时读取历史数据。
+- 数据库保存导入批次、平台、商品、观测时间、指标和原始归一化 JSON；建立商品时间与类目时间索引。
+- API：`/api/health`、`/api/import`、`/api/products`、`/api/summary`。
+- 导入接口校验必填字段、日期、数值及退款率范围；单批上限 20,000 行、请求体上限 8MB。
+- Windows 启动脚本：`run_windows.bat`；依赖清单：`requirements.txt`；服务测试：`tests/test_server.py`。
+- 详细说明见 `docs/LOCAL-DATABASE.md`。当前仅持久化用户主动导入的数据，不代表已接入平台 API 或自动抓取竞品。
