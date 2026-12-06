@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, request, send_from_directory
+from server.store_ops import install_store_ops
+from server.store_api import store_api
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
@@ -67,6 +69,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 CREATE INDEX IF NOT EXISTS idx_batches_imported
                     ON import_batches(imported_at);
             """)
+            install_store_ops(db)
 
     @app.get("/")
     def home():
@@ -189,6 +192,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         return jsonify(error="上传内容超过 8MB 限制"), 413
 
     initialize()
+    app.register_blueprint(store_api)
     return app
 
 
