@@ -68,10 +68,6 @@ def create_app(test_config: dict | None = None) -> Flask:
                     ON import_batches(imported_at);
             """)
 
-    @app.before_request
-    def ensure_schema() -> None:
-        initialize()
-
     @app.get("/")
     def home():
         return send_from_directory(APP_DIR, "index.html")
@@ -192,6 +188,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def too_large(_error):
         return jsonify(error="上传内容超过 8MB 限制"), 413
 
+    initialize()
     return app
 
 
