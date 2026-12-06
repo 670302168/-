@@ -1,6 +1,8 @@
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
+setlocal EnableExtensions
 cd /d "%~dp0"
+set "PROJECT_ROOT=%CD%"
+set "PYTHONPATH=%PROJECT_ROOT%"
 title 1688AI Startup Check
 
 echo [1/6] Checking Python...
@@ -22,17 +24,19 @@ if errorlevel 1 (
 echo [2/6] Creating or checking virtual environment...
 if not exist ".venv\Scripts\python.exe" py -3 -m venv .venv
 if errorlevel 1 goto :fail
-set "PYTHON=%CD%\.venv\Scripts\python.exe"
+set "PYTHON=%PROJECT_ROOT%\.venv\Scripts\python.exe"
 if not exist "%PYTHON%" goto :fail
 
-echo [3/6] Checking Python dependencies...
-"%PYTHON%" -c "import flask, playwright, openpyxl" >nul 2>nul
+echo [3/6] Checking Python dependencies and project imports...
+"%PYTHON%" -c "import flask, playwright, openpyxl; import server.app" >nul 2>nul
 if errorlevel 1 (
-  echo Installing missing dependencies...
+  echo Installing or repairing dependencies...
   "%PYTHON%" -m pip install -r requirements.txt
   if errorlevel 1 goto :fail
+  "%PYTHON%" -c "import flask, playwright, openpyxl; import server.app"
+  if errorlevel 1 goto :fail
 ) else (
-  echo Dependencies are already installed; skipping pip upgrade and reinstall.
+  echo Dependencies and server imports are ready.
 )
 
 echo [4/6] Checking Playwright Chromium...
@@ -65,16 +69,20 @@ if not errorlevel 1 (
 )
 
 echo [6/6] Starting local service...
-start "1688AI Server - keep this window open" "%PYTHON%" -m server.app
+echo Project root: %PROJECT_ROOT%
+echo Python: %PYTHON%
+rem Explicitly set both the child working directory and Python module search path.
+start "1688AI Server - keep this window open" /D "%PROJECT_ROOT%" cmd.exe /d /k ""%PYTHON%" -u -m server.app"
 set "READY=0"
-for /l %%I in (1,1,20) do (
+for /l %%I in (1,1,25) do (
   powershell -NoProfile -Command "try {$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health; $d=$r.Content|ConvertFrom-Json; if($r.StatusCode -eq 200 -and $d.appVersion -eq '1.8-dev'){exit 0}} catch {}; exit 1"
   if not errorlevel 1 set "READY=1"
   if "!READY!"=="1" goto :ready
   timeout /t 1 /nobreak >nul
 )
-echo ERROR: Service did not become ready within 20 seconds.
+echo ERROR: Service did not become ready within 25 seconds.
 echo Check the separate 1688AI Server window for the Python error.
+echo Confirm that .venv, server\app.py and requirements.txt are present.
 pause
 exit /b 3
 
