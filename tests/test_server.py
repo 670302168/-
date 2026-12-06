@@ -62,6 +62,29 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(rows[0]["platform"], "jd")
 
 
+    def test_manual_competitor_snapshot_import_and_summary(self):
+        response = self.client.post("/api/competitors/import", json={"records": [{
+            "platform": "pdd",
+            "keyword": "收纳盒",
+            "category": "家居",
+            "productId": "C-1",
+            "title": "透明收纳盒",
+            "sellerName": "竞品店铺A",
+            "price": 19.9,
+            "displayedSales": "已售1万+",
+            "reviewCount": 520,
+            "observedAt": "2026-12-01T12:00:00",
+            "productUrl": "https://example.invalid/item/1",
+            "source": "人工公开页面记录",
+        }]})
+        self.assertEqual(response.status_code, 201)
+        summary = self.client.get("/api/competitors/summary?platform=pdd").get_json()
+        self.assertEqual(summary["count"], 1)
+        group = summary["groups"][0]
+        self.assertEqual(group["productCount"], 1)
+        self.assertEqual(group["sellerCount"], 1)
+        self.assertEqual(group["priceMedian"], 19.9)
+
     def test_opportunity_endpoint_uses_local_imported_data(self):
         rows = []
         for day in range(1, 8):
