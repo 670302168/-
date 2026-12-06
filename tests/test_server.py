@@ -1,0 +1,65 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from server.app import create_app
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.app = create_app({"TESTING": True, "DATABASE": str(Path(self.tmp.name) / "test.sqlite3")})
+        self.client = self.app.test_client()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def sample(self):
+        return {
+            "platform": "pdd", "productId": "P-100", "title": "测试商品",
+            "observedAt": "2026-12-01T12:00:00", "category": "家居",
+            "views": 100, "clicks": 20, "orders": 5, "units": 8,
+            "revenue": 800, "cost": 50, "refundRate": 0.02,
+            "source": "测试 CSV"
+        }
+
+    def test_health_and_import_roundtrip(self):
+        response = self.client.post("/api/import", json={
+            "sourceName": "sample.csv", "records": [self.sample()]
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_json()["imported"], 1)
+        self.assertEqual(self.client.get("/api/health").get_json()["observations"], 1)
+        records = self.client.get("/api/products").get_json()["records"]
+        self.assertEqual(records[0]["productId"], "P-100")
+        summary = self.client.get("/api/summary").get_json()
+        self.assertEqual(summary["products"], 1)
+        self.assertEqual(summary["recentImports"][0]["sourceName"], "sample.csv")
+
+    def test_rejects_missing_required_field(self):
+        row = self.sample()
+        del row["productId"]
+        response = self.client.post("/api/import", json={"records": [row]})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("productId", response.get_json()["error"])
+        self.assertEqual(self.client.get("/api/health").get_json()["observations"], 0)
+
+    def test_rejects_invalid_refund_rate(self):
+        row = self.sample()
+        row["refundRate"] = 12
+        response = self.client.post("/api/import", json={"records": [row]})
+        self.assertEqual(response.status_code, 400)
+
+    def test_platform_filter(self):
+        self.client.post("/api/import", json={"records": [self.sample()]})
+        other = self.sample()
+        other.update(platform="jd", productId="J-1")
+        self.client.post("/api/import", json={"records": [other]})
+        rows = self.client.get("/api/products?platform=jd").get_json()["records"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["platform"], "jd")
+
+
+if __name__ == "__main__":
+    unittest.main()
