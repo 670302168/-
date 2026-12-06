@@ -7,13 +7,15 @@ from typing import Any
 
 _UNITS = re.compile(r"\d+(?:\.\d+)?\s*(?:个|只|件|片|套|组|ml|毫升|l|升|g|克|kg|千克|斤|cm|厘米|mm|毫米|m|米|寸|英寸|w|瓦|v|伏|色|支|包|箱|层|档|级|号)", re.I)
 _WORDS = re.compile(r"[a-z]+|\d+(?:\.\d+)?", re.I)
-_STOP = set("新款正品包邮热卖推荐家用商用升级款官方旗舰店同款现货".split())
+_STOP_PHRASES = ("官方旗舰店", "新款", "正品", "包邮", "热卖", "推荐", "升级款", "现货")
 
 
 def _features(title: str) -> tuple[set[str], set[str]]:
-    text = re.sub(r"[^\w\u4e00-\u9fff]+", "", str(title or "").lower())
-    words = {x for x in _WORDS.findall(text) if len(x) > 1}
     compact = re.sub(r"\s+", "", str(title or "").lower())
+    for phrase in _STOP_PHRASES:
+        compact = compact.replace(phrase, "")
+    text = re.sub(r"[^\w\u4e00-\u9fff]+", "", compact)
+    words = {x for x in _WORDS.findall(text) if len(x) > 1}
     chars = [c for c in compact if "\u4e00" <= c <= "\u9fff"]
     bigrams = {chars[i] + chars[i + 1] for i in range(len(chars) - 1)}
     units = {re.sub(r"\s+", "", x.lower()) for x in _UNITS.findall(str(title or ""))}
@@ -40,7 +42,14 @@ def match_competitors(own_rows: list[dict[str, Any]],
                       min_score: float = 0.30,
                       limit: int = 100) -> dict[str, Any]:
     by_platform: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    latest: dict[tuple[str, str], dict[str, Any]] = {}
     for item in competitor_rows:
+        identity = str(item.get("product_id") or item.get("title") or "").strip()
+        key = (item["platform"], identity)
+        current = latest.get(key)
+        if current is None or str(item.get("observed_at", "")) > str(current.get("observed_at", "")):
+            latest[key] = item
+    for item in latest.values():
         by_platform[item["platform"]].append(item)
 
     matches = []
