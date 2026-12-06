@@ -18,7 +18,7 @@ from server.opportunity_engine import build_opportunities
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
 DEFAULT_DB = ROOT / "data" / "1688ai.sqlite3"
-APP_VERSION = "1.6-dev"
+APP_VERSION = "1.7-dev"
 NUMERIC_FIELDS = ("views", "clicks", "orders", "units", "revenue", "price", "cost",
                   "shipping", "fees", "refundRate", "competitorCount")
 
