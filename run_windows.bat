@@ -52,7 +52,7 @@ if errorlevel 1 goto :fail
 echo [5/6] Checking local service port 8765...
 powershell -NoProfile -Command "$c=New-Object Net.Sockets.TcpClient; try {$c.Connect('127.0.0.1',8765); exit 0} catch {exit 1} finally {$c.Dispose()}"
 if not errorlevel 1 (
-  powershell -NoProfile -Command "try {$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:8765/api/health; $d=$r.Content|ConvertFrom-Json; if($r.StatusCode -eq 200 -and $d.appVersion -eq '1.7-dev'){exit 0}} catch {}; exit 1"
+  powershell -NoProfile -Command "try {$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:8765/api/health; $d=$r.Content|ConvertFrom-Json; if($r.StatusCode -eq 200 -and $d.appVersion -eq '1.7.1-dev'){exit 0}} catch {}; exit 1"
   if not errorlevel 1 (
     echo An 1688AI service is already running at http://127.0.0.1:8765
     start "" http://127.0.0.1:8765
@@ -68,7 +68,7 @@ echo [6/6] Starting local service...
 start "1688AI Server - keep this window open" "%PYTHON%" -m server.app
 set "READY=0"
 for /l %%I in (1,1,20) do (
-  powershell -NoProfile -Command "try {$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health; $d=$r.Content|ConvertFrom-Json; if($r.StatusCode -eq 200 -and $d.appVersion -eq '1.7-dev'){exit 0}} catch {}; exit 1"
+  powershell -NoProfile -Command "try {$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health; $d=$r.Content|ConvertFrom-Json; if($r.StatusCode -eq 200 -and $d.appVersion -eq '1.7.1-dev'){exit 0}} catch {}; exit 1"
   if not errorlevel 1 set "READY=1"
   if "!READY!"=="1" goto :ready
   timeout /t 1 /nobreak >nul
