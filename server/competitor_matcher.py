@@ -5,7 +5,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
-_UNITS = re.compile(r"\d+(?:\.\d+)?\s*(?:个|只|件|片|套|组|ml|毫升|l|升|g|克|kg|千克|斤|cm|厘米|mm|毫米|m|米|寸|英寸|w|瓦|v|伏|色|支|包|箱)", re.I)
+_UNITS = re.compile(r"\d+(?:\.\d+)?\s*(?:个|只|件|片|套|组|ml|毫升|l|升|g|克|kg|千克|斤|cm|厘米|mm|毫米|m|米|寸|英寸|w|瓦|v|伏|色|支|包|箱|层|档|级|号)", re.I)
 _WORDS = re.compile(r"[a-z]+|\d+(?:\.\d+)?", re.I)
 _STOP = set("新款正品包邮热卖推荐家用商用升级款官方旗舰店同款现货".split())
 
@@ -25,7 +25,6 @@ def title_similarity(left: str, right: str) -> float:
     b, bu = _features(right)
     if not a or not b:
         return 0.0
-    union = a | b
     dice = 2 * len(a & b) / (len(a) + len(b))
     if au and bu:
         unit_score = len(au & bu) / len(au | bu)
