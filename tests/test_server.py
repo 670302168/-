@@ -61,5 +61,27 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(rows[0]["platform"], "jd")
 
 
+    def test_xlsx_import_without_platform_api(self):
+        from io import BytesIO
+        from openpyxl import Workbook
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(["商品ID", "商品标题", "日期", "销量", "售价", "采购成本"])
+        sheet.append(["X-1", "Excel 测试商品", "2026-12-01", 12, 29.9, 10])
+        buffer = BytesIO()
+        workbook.save(buffer)
+        buffer.seek(0)
+        response = self.client.post(
+            "/api/import-xlsx",
+            data={"platform": "pdd", "file": (buffer, "report.xlsx")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_json()["imported"], 1)
+        records = self.client.get("/api/products").get_json()["records"]
+        self.assertEqual(records[0]["productId"], "X-1")
+        self.assertEqual(records[0]["platform"], "pdd")
+
+
 if __name__ == "__main__":
     unittest.main()
