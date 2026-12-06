@@ -19,7 +19,7 @@ from server.competitor_research import install_competitor_research, summarize_co
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
 DEFAULT_DB = ROOT / "data" / "1688ai.sqlite3"
-APP_VERSION = "1.7-dev"
+APP_VERSION = "1.7.1-dev"
 NUMERIC_FIELDS = ("views", "clicks", "orders", "units", "revenue", "price", "cost",
                   "shipping", "fees", "refundRate", "competitorCount")
 
