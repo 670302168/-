@@ -1,5 +1,5 @@
 @echo off
-setlocal EnableExtensions
+setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 title 1688AI Startup Check
 
@@ -70,7 +70,7 @@ set "READY=0"
 for /l %%I in (1,1,20) do (
   powershell -NoProfile -Command "try {$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/health; if($r.StatusCode -eq 200){exit 0}} catch {}; exit 1"
   if not errorlevel 1 set "READY=1"
-  if "%READY%"=="1" goto :ready
+  if "!READY!"=="1" goto :ready
   timeout /t 1 /nobreak >nul
 )
 echo ERROR: Service did not become ready within 20 seconds.
