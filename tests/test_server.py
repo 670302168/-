@@ -62,6 +62,32 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(rows[0]["platform"], "jd")
 
 
+    def test_opportunity_endpoint_uses_local_imported_data(self):
+        rows = []
+        for day in range(1, 8):
+            row = self.sample()
+            row.update(
+                productId="OP-1",
+                observedAt=f"2026-11-{day:02d}T12:00:00",
+                units=day * 3,
+                competitorCount=15,
+                price=39.9,
+                cost=15,
+                shipping=2,
+                fees=1,
+            )
+            rows.append(row)
+        imported = self.client.post("/api/import", json={"records": rows})
+        self.assertEqual(imported.status_code, 201)
+        response = self.client.get("/api/opportunities?platform=pdd&category=家居")
+        self.assertEqual(response.status_code, 200)
+        result = response.get_json()
+        self.assertEqual(result["count"], 1)
+        candidate = result["candidates"][0]
+        self.assertEqual(candidate["productId"], "OP-1")
+        self.assertEqual(candidate["observedDays"], 7)
+        self.assertIsNotNone(candidate["growth"])
+
     def test_xlsx_import_without_platform_api(self):
         from io import BytesIO
         from openpyxl import Workbook
