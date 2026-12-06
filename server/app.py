@@ -11,6 +11,8 @@ from typing import Any
 from flask import Flask, jsonify, request, send_from_directory
 from server.store_ops import install_store_ops
 from server.store_api import store_api
+from server.batch_listing import batch_api, install_batch_listing
+from server.browser_bridge import browser_api
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
@@ -70,6 +72,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     ON import_batches(imported_at);
             """)
             install_store_ops(db)
+            install_batch_listing(db)
 
     @app.get("/")
     def home():
@@ -78,6 +81,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.get("/selection-radar")
     def selection_radar():
         return send_from_directory(APP_DIR, "selection-radar.html")
+
+    @app.get("/batch-listing")
+    def batch_listing():
+        return send_from_directory(APP_DIR, "batch-listing.html")
 
     @app.get("/store-operations")
     def store_operations():
@@ -197,6 +204,8 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     initialize()
     app.register_blueprint(store_api)
+    app.register_blueprint(batch_api)
+    app.register_blueprint(browser_api)
     return app
 
 
