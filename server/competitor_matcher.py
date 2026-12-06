@@ -19,7 +19,7 @@ def _features(title: str) -> tuple[set[str], set[str]]:
     chars = [c for c in compact if "\u4e00" <= c <= "\u9fff"]
     bigrams = {chars[i] + chars[i + 1] for i in range(len(chars) - 1)}
     units = {re.sub(r"\s+", "", x.lower()) for x in _UNITS.findall(str(title or ""))}
-    return (bigrams | words) - _STOP, units
+    return (bigrams | words), units
 
 
 def title_similarity(left: str, right: str) -> float:
