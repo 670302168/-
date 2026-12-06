@@ -1,0 +1,9 @@
+{
+  "name": "1688ai-commerce-workbench",
+  "private": true,
+  "version": "1.2.0-dev",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
