@@ -85,6 +85,27 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(group["sellerCount"], 1)
         self.assertEqual(group["priceMedian"], 19.9)
 
+    def test_competitor_match_endpoint_compares_same_platform_titles(self):
+        own = self.sample()
+        own.update(productId="OWN-1", title="透明塑料收纳盒 5层", price=30, cost=12)
+        imported = self.client.post("/api/import", json={"records": [own]})
+        self.assertEqual(imported.status_code, 201)
+        rival = {
+            "platform": "pdd", "keyword": "收纳盒", "category": "家居",
+            "productId": "RIVAL-1", "title": "家用透明塑料收纳盒 5层",
+            "sellerName": "竞品店", "price": 25, "displayedSales": "已售1000",
+            "reviewCount": 20, "observedAt": "2026-12-01T12:00:00",
+            "productUrl": "https://example.invalid/item/1", "source": "人工采集",
+        }
+        self.assertEqual(self.client.post("/api/competitors/import", json={"records": [rival]}).status_code, 201)
+        response = self.client.get("/api/competitors/matches?platform=pdd&min_score=0.3")
+        self.assertEqual(response.status_code, 200)
+        result = response.get_json()
+        self.assertEqual(result["matchedProducts"], 1)
+        match = result["results"][0]["competitorMatches"][0]
+        self.assertEqual(match["competitorProductId"], "RIVAL-1")
+        self.assertEqual(match["priceGapPercent"], 20.0)
+
     def test_opportunity_endpoint_uses_local_imported_data(self):
         rows = []
         for day in range(1, 8):
