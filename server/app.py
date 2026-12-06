@@ -13,6 +13,7 @@ from server.store_ops import install_store_ops
 from server.store_api import store_api
 from server.batch_listing import batch_api, install_batch_listing
 from server.browser_bridge import browser_api
+from server.opportunity_engine import build_opportunities
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
@@ -306,6 +307,25 @@ def create_app(test_config: dict | None = None) -> Flask:
                 ORDER BY observed_at DESC, id DESC LIMIT ?
             """, params).fetchall()
         return jsonify(records=[json.loads(row["raw_json"]) for row in reversed(rows)])
+
+    @app.get("/api/opportunities")
+    def opportunities():
+        platform = request.args.get("platform", "all")
+        category = request.args.get("category", "all")
+        limit = request.args.get("limit", default=50, type=int) or 50
+        with closing(connect()) as db, db:
+            rows = db.execute("""
+                SELECT platform, product_id, title, observed_at, category,
+                       units, price, cost, shipping, fees, refund_rate, competitor_count
+                FROM product_observations
+                ORDER BY observed_at DESC, id DESC
+                LIMIT 50000
+            """).fetchall()
+        result = build_opportunities(
+            [dict(row) for row in rows], platform=platform,
+            category=category, limit=limit
+        )
+        return jsonify(**result)
 
     @app.get("/api/summary")
     def summary():
