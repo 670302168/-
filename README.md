@@ -54,3 +54,10 @@ V1.1-dev 已提交首批前端与本地演示工作流。下一阶段依次推�
 ```bash
 npm test
 ```
+
+### 趋势与历史时段分析（V1.2-dev 后续增量）
+
+- `app/analytics/trend-engine.js`：比较最近 7 个有效观测日与前 7 个有效观测日，输出商品升温/回落标签；统计商品历史小时偏好。
+- `tests/trend-engine.test.js`：覆盖增长趋势、小时样本门槛、缺失日期处理。
+- `docs/TREND-AND-TIME-SLOT-ANALYSIS.md`：说明算法边界和下一阶段预测所需数据。
+- 当前输出是历史趋势与时段偏好，不是经过回测的未来销量预测。
