@@ -14,6 +14,7 @@ from server.store_api import store_api
 from server.batch_listing import batch_api, install_batch_listing
 from server.browser_bridge import browser_api
 from server.opportunity_engine import build_opportunities
+from server.competitor_research import install_competitor_research, summarize_competitors
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
@@ -75,6 +76,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             """)
             install_store_ops(db)
             install_batch_listing(db)
+            install_competitor_research(db)
 
     @app.get("/")
     def home():
@@ -326,6 +328,85 @@ def create_app(test_config: dict | None = None) -> Flask:
             category=category, limit=limit
         )
         return jsonify(**result)
+
+    @app.post("/api/competitors/import")
+    def import_competitor_snapshots():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
+            return jsonify(error="请求必须包含 records 数组"), 400
+        records = payload["records"]
+        if not records:
+            return jsonify(error="没有可导入的竞品记录"), 400
+        if len(records) > 10000:
+            return jsonify(error="单批最多导入 10000 条竞品快照"), 413
+        prepared = []
+        numeric_fields = ("price", "reviewCount")
+        for index, item in enumerate(records, start=1):
+            if not isinstance(item, dict):
+                return jsonify(error=f"第 {index} 行不是对象"), 400
+            required = ("platform", "title", "observedAt")
+            missing = [key for key in required if item.get(key) in (None, "")]
+            if missing:
+                return jsonify(error=f"第 {index} 行缺少字段：{', '.join(missing)}"), 400
+            try:
+                datetime.fromisoformat(str(item["observedAt"]).replace("Z", "+00:00"))
+            except ValueError:
+                return jsonify(error=f"第 {index} 行采集日期无效"), 400
+            row = dict(item)
+            for field in numeric_fields:
+                value = row.get(field)
+                if value in (None, ""):
+                    row[field] = None
+                else:
+                    try:
+                        number = float(str(value).replace(",", "").replace("￥", "").replace("¥", "").replace("%", "").strip())
+                        if not __import__("math").isfinite(number) or number < 0:
+                            raise ValueError()
+                        row[field] = number
+                    except (TypeError, ValueError):
+                        return jsonify(error=f"第 {index} 行 {field} 必须是非负数字"), 400
+            prepared.append(row)
+        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        with closing(connect()) as db, db:
+            db.executemany("""
+                INSERT INTO competitor_snapshots(
+                    platform, keyword, category, product_id, title, seller_name,
+                    price, displayed_sales, review_count, observed_at, product_url, source, created_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(platform, product_id, observed_at, keyword) DO UPDATE SET
+                    category=excluded.category, title=excluded.title,
+                    seller_name=excluded.seller_name, price=excluded.price,
+                    displayed_sales=excluded.displayed_sales, review_count=excluded.review_count,
+                    product_url=excluded.product_url, source=excluded.source, created_at=excluded.created_at
+            """, [(
+                str(row["platform"]), str(row.get("keyword") or ""), str(row.get("category") or ""),
+                str(row.get("productId") or ""), str(row["title"]), str(row.get("sellerName") or ""),
+                row.get("price"), str(row.get("displayedSales") or ""), row.get("reviewCount"),
+                str(row["observedAt"]), str(row.get("productUrl") or ""),
+                str(row.get("source") or "用户人工采集"), now,
+            ) for row in prepared])
+        return jsonify(ok=True, imported=len(prepared)), 201
+
+    @app.get("/api/competitors/summary")
+    def competitor_summary():
+        platform = request.args.get("platform", "all")
+        keyword = request.args.get("keyword", "")
+        clauses, params = [], []
+        if platform != "all":
+            clauses.append("platform=?")
+            params.append(platform)
+        if keyword:
+            clauses.append("keyword LIKE ?")
+            params.append("%" + keyword + "%")
+        where = "WHERE " + " AND ".join(clauses) if clauses else ""
+        with closing(connect()) as db, db:
+            rows = db.execute(
+                "SELECT platform, keyword, category, product_id, title, seller_name, price, "
+                "displayed_sales, review_count, observed_at, source "
+                "FROM competitor_snapshots " + where + " ORDER BY observed_at DESC LIMIT 20000",
+                params,
+            ).fetchall()
+        return jsonify(**summarize_competitors([dict(row) for row in rows]))
 
     @app.get("/api/summary")
     def summary():
