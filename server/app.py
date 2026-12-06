@@ -79,6 +79,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     def selection_radar():
         return send_from_directory(APP_DIR, "selection-radar.html")
 
+    @app.get("/store-operations")
+    def store_operations():
+        return send_from_directory(APP_DIR, "store-operations.html")
+
     @app.get("/<path:asset>")
     def static_assets(asset: str):
         return send_from_directory(APP_DIR, asset)
