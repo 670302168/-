@@ -57,8 +57,10 @@ def open_seller_browser():
             if page is None or page.is_closed():
                 page = _active["context"].new_page()
                 _active["page"] = page
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            return jsonify(ok=True, message="已复用现有店铺浏览器。请本人完成登录和验证。")
+                page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            # Do not reload an already-open seller page: reloading can invalidate
+            # a live challenge/session and force the user through verification again.
+            return jsonify(ok=True, message="已复用现有店铺浏览器，没有刷新当前页面。")
         except Exception:
             _close_active()
 
