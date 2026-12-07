@@ -409,6 +409,56 @@ def create_app(test_config: dict | None = None) -> Flask:
             ).fetchall()
         return jsonify(**summarize_competitors([dict(row) for row in rows]))
 
+    @app.get("/api/competitors/price-history")
+    def competitor_price_history():
+        """Return chronological observed prices; never interpolate missing observations."""
+        platform = request.args.get("platform", "all")
+        limit = max(1, min(request.args.get("limit", default=100, type=int) or 100, 500))
+        clauses, params = [], []
+        if platform != "all":
+            clauses.append("platform=?")
+            params.append(platform)
+        where = "WHERE " + " AND ".join(clauses) if clauses else ""
+        with closing(connect()) as db, db:
+            rows = db.execute(
+                "SELECT platform, product_id, title, seller_name, price, displayed_sales, "
+                "observed_at, product_url, source FROM competitor_snapshots " + where +
+                " ORDER BY observed_at DESC LIMIT 20000", params
+            ).fetchall()
+        groups = {}
+        for row in rows:
+            item = dict(row)
+            identity = item["product_id"] or item["product_url"] or item["title"]
+            key = (item["platform"], identity)
+            groups.setdefault(key, []).append(item)
+        results = []
+        for (item_platform, _identity), snapshots in groups.items():
+            snapshots.sort(key=lambda x: x["observed_at"])
+            priced = [x for x in snapshots if x["price"] is not None]
+            latest = priced[-1] if priced else snapshots[-1]
+            previous = priced[-2] if len(priced) > 1 else None
+            first = priced[0] if priced else None
+            prices = [float(x["price"]) for x in priced]
+            delta = (float(latest["price"]) - float(previous["price"])) if previous else None
+            pct = (delta / float(previous["price"]) * 100) if previous and previous["price"] else None
+            results.append({
+                "platform": item_platform, "productId": latest["product_id"],
+                "title": latest["title"], "sellerName": latest["seller_name"],
+                "productUrl": latest["product_url"], "latestPrice": latest["price"],
+                "previousPrice": previous["price"] if previous else None,
+                "priceChange": delta, "priceChangePercent": pct,
+                "minPrice": min(prices) if prices else None,
+                "maxPrice": max(prices) if prices else None,
+                "snapshotCount": len(snapshots), "pricedSnapshotCount": len(priced),
+                "firstObservedAt": first["observed_at"] if first else snapshots[0]["observed_at"],
+                "lastObservedAt": latest["observed_at"],
+                "history": [{"observedAt": x["observed_at"], "price": x["price"],
+                             "displayedSales": x["displayed_sales"]} for x in snapshots[-30:]],
+            })
+        results.sort(key=lambda x: x["lastObservedAt"], reverse=True)
+        return jsonify(count=len(results[:limit]), results=results[:limit],
+                       note="价格变化仅比较已采集快照中的相邻有效价格；未采集日期不补值。页面促销、规格、运费变化可能影响可比性，请人工核对。")
+
     @app.get("/api/competitors/matches")
     def competitor_matches():
         platform = request.args.get("platform", "all")
