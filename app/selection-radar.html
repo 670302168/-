@@ -8,7 +8,7 @@
 <div class="metrics"><div class="metric"><small>有效数据行</small><strong id="valid">0</strong><small>来自已导入数据</small></div><div class="metric"><small>覆盖商品数</small><strong id="products">0</strong><small>按平台商品 ID 去重</small></div><div class="metric"><small>平台数量</small><strong id="platforms">0</strong><small>独立统计口径</small></div><div class="metric"><small>时段分组</small><strong id="buckets">0</strong><small>当前筛选结果</small></div></div>
 <div class="card"><div class="filters"><label>平台 <select id="platform"><option value="all">全部平台（分平台排名）</option></select></label><label>时间粒度 <select id="granularity"><option value="hour">小时</option><option value="weekday">星期</option><option value="day">日期</option><option value="week">周</option><option value="month">月份</option></select></label><label>类目 <select id="category"><option value="all">全部类目</option></select></label><button class="btn secondary" id="run">重新分析</button><button class="btn secondary" id="template">下载 CSV 字段模板</button></div><p class="note">小时分析必须导入小时级数据；日汇总数据只能分析日期、周或月份。平台间不直接混排原始销量。</p></div>
 <div class="grid"><div class="card"><b>各时段优选候选</b><p class="note">候选分只在同平台、同类目、同时间桶内比较；样本不足会降级显示。</p><div class="table-wrap"><table><thead><tr><th>平台 / 时段</th><th>商品</th><th>销量/日</th><th>转化率</th><th>估算毛利率</th><th>候选分</th><th>可信度</th><th>状态</th></tr></thead><tbody id="results"><tr><td colspan="8"><div class="empty">请导入平台报表 CSV 后开始分析。当前没有商品数据。</div></td></tr></tbody></table></div></div><div><div class="card"><b>当前时段机会</b><div id="best" class="empty">导入数据后显示各平台、类目、时段的优选候选。</div></div><div class="card"><b>数据质量与提醒</b><div class="log" id="logs"><div>等待导入数据。</div><div>数据字段缺失、样本过少或缺少成本时，将显示对应提醒。</div></div></div></div></div>
-<div class="card"><b>竞品公开信息采集与对比</b><p class="note">把你在平台公开商品页面看到的商品信息整理成 CSV 导入；无需 API。必须记录采集日期和来源，展示销量仅作为页面可见参考。</p><div class="filters"><label>平台 <select id="competitorPlatform"><option value="pdd">拼多多</option><option value="taobao">淘宝/天猫</option><option value="douyin">抖音</option><option value="1688">1688</option><option value="jd">京东</option><option value="kuaishou">快手</option><option value="ozon">Ozon</option></select></label><label class="btn secondary" for="competitorFile">导入竞品 CSV</label><input class="file" id="competitorFile" type="file" accept=".csv,text/csv"><button class="btn secondary" id="competitorTemplate">下载竞品模板</button><button class="btn secondary" id="reloadCompetitors">刷新竞品分析</button></div><div id="competitorSummary" class="empty">尚未导入竞品快照。</div></div>
+<div class="card"><b>竞品公开信息采集与对比</b><p class="note">把你在平台公开商品页面看到的商品信息整理成 CSV 导入；无需 API。必须记录采集日期和来源，展示销量仅作为页面可见参考。</p><div class="filters"><label>平台 <select id="competitorPlatform"><option value="pdd">拼多多</option><option value="taobao">淘宝/天猫</option><option value="douyin">抖音</option><option value="1688">1688</option><option value="jd">京东</option><option value="kuaishou">快手</option><option value="ozon">Ozon</option></select></label><label class="btn secondary" for="competitorFile">导入竞品 CSV</label><input class="file" id="competitorFile" type="file" accept=".csv,text/csv"><button class="btn secondary" id="captureVisible">从当前店铺页面采集</button><button class="btn" id="saveCaptured" disabled>确认保存采集结果</button><button class="btn secondary" id="competitorTemplate">下载竞品模板</button><button class="btn secondary" id="reloadCompetitors">刷新竞品分析</button></div><div id="capturePreview" class="empty">打开批量上货中心的店铺浏览器并登录后，可尝试提取当前页面可见商品。采集结果先预览，确认后才写入数据库。</div><div id="competitorSummary" class="empty">尚未导入竞品快照。</div></div>
 <div class="card"><b>本店商品 · 竞品相似匹配</b><p class="note">系统从本店已导入商品中提取最新记录，与同平台竞品快照进行标题、规格和类目相似度匹配。匹配分数用于筛选，不代表官方同款识别。</p><div class="filters"><label>最低相似度 <select id="matchThreshold"><option value="0.30">30%（宽松）</option><option value="0.50">50%（平衡）</option><option value="0.70">70%（严格）</option></select></label><button class="btn secondary" id="runCompetitorMatch">开始匹配本店商品</button></div><div id="competitorMatches" class="empty">导入本店商品报表和竞品快照后，可开始匹配。</div></div>
 <div class="card"><b>无 API 蓝海机会扫描</b><p class="note">基于已导入的历史销量、增长、成本利润和竞品数量，在同平台同类目内评分。缺少竞品数量时只列为潜力候选，不会误判为蓝海。</p><div id="opportunityList" class="empty">正在分析本地商品数据…</div></div>
 <div class="grid"><div class="card"><b>近期增长趋势</b><p class="note">对比最近 7 个有效观测日与前 7 个有效观测日；至少需要足够的历史样本。</p><div id="trendList" class="empty">导入多日历史数据后显示增长、回落与稳定商品。</div></div><div class="card"><b>历史高表现时段</b><p class="note">按商品统计各小时的历史日均销量；至少 3 个不同日期有记录才纳入。</p><div id="slotList" class="empty">需要小时级数据，日汇总报表无法推断小时高峰。</div></div></div>
@@ -49,6 +49,32 @@ if(/^\d{4}-\d{2}-\d{2}$/.test(out.observedAt))out.observedAt+="T12:00:00";
 return out;
 });
 }
+let capturedRecords=[];
+async function captureVisible(){
+const host=$("capturePreview"),save=$("saveCaptured");
+host.className="empty";host.textContent="正在读取当前店铺浏览器的可见页面…";save.disabled=true;capturedRecords=[];
+try{
+const response=await fetch("/api/browser/capture");const data=await response.json();
+if(!response.ok)throw new Error(data.error||"采集失败");
+capturedRecords=data.records||[];
+if(!capturedRecords.length){host.textContent="当前页面没有识别到商品链接或可见商品信息。请打开商品列表或搜索结果页后重试。";return}
+host.className="";
+host.innerHTML='<b>页面：'+esc(data.pageTitle||data.pageUrl)+'</b><p class="note">识别到 '+capturedRecords.length+' 条候选。价格、销量可能误识别，请核对后再保存。当前只读取可见 DOM，不会点击页面或提交操作。</p>'+capturedRecords.slice(0,30).map((r,i)=>'<div style="padding:8px 0;border-bottom:1px solid #293853"><b>'+esc(r.title)+'</b><div class="note">价格：'+(r.price===null?"未识别":num(r.price))+' · 页面销量：'+esc(r.displayedSales||"未识别")+'</div><div class="note">'+esc(r.productUrl)+'</div></div>').join("")+(capturedRecords.length>30?'<p class="note">预览仅展示前 30 条，确认保存将保存全部 '+capturedRecords.length+' 条。</p>':'');
+save.disabled=false;
+}catch(error){host.className="empty";host.textContent="页面采集失败："+error.message}
+}
+async function saveCaptured(){
+if(!capturedRecords.length)return;
+if(!confirm("确认将 "+capturedRecords.length+" 条页面采集候选保存到本地竞品数据库？建议先核对标题、价格和链接。"))return;
+try{
+const response=await fetch("/api/competitors/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({records:capturedRecords})});
+const data=await response.json();if(!response.ok)throw new Error(data.error||"保存失败");
+$("capturePreview").textContent="已保存 "+data.imported+" 条竞品快照。";
+capturedRecords=[];$("saveCaptured").disabled=true;await loadCompetitorSummary();await loadCompetitorMatches();
+}catch(error){$("capturePreview").textContent="保存失败："+error.message}
+}
+$("captureVisible").addEventListener("click",captureVisible);
+$("saveCaptured").addEventListener("click",saveCaptured);
 async function loadCompetitorMatches(){
 const host=$("competitorMatches");if(!host)return;
 try{
