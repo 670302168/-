@@ -12,6 +12,11 @@ class BrowserBridgeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.get_json()["active"])
 
+    def test_capture_requires_an_open_browser(self):
+        response = self.client.get("/api/browser/capture")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("店铺浏览器尚未打开", response.get_json()["error"])
+
     def test_close_when_browser_is_not_running(self):
         response = self.client.post("/api/browser/close", json={})
         self.assertEqual(response.status_code, 200)
