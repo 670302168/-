@@ -20,7 +20,7 @@ from server.competitor_matcher import match_competitors
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "app"
 DEFAULT_DB = ROOT / "data" / "1688ai.sqlite3"
-APP_VERSION = "1.8-dev"
+APP_VERSION = "1.9-dev"
 NUMERIC_FIELDS = ("views", "clicks", "orders", "units", "revenue", "price", "cost",
                   "shipping", "fees", "refundRate", "competitorCount")
 
