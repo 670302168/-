@@ -1,11 +1,18 @@
 import unittest
+import tempfile
+from pathlib import Path
 from server.app import create_app
 
 
 class CompetitorPriceHistoryTests(unittest.TestCase):
     def setUp(self):
-        self.app = create_app({"TESTING": True, "DATABASE": ":memory:"})
+        self.temp_dir = tempfile.TemporaryDirectory()
+        database = str(Path(self.temp_dir.name) / "test.sqlite3")
+        self.app = create_app({"TESTING": True, "DATABASE": database})
         self.client = self.app.test_client()
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
     def test_price_history_compares_real_snapshots_without_filling_gaps(self):
         payload = {"records": [
