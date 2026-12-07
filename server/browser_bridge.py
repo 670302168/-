@@ -120,6 +120,80 @@ def open_seller_browser():
         return jsonify(error=f"浏览器启动失败：{type(exc).__name__}: {exc}"), 500
 
 
+@browser_api.get("/api/browser/capture")
+def capture_visible_products():
+    """Preview product-like links and text visible in the current seller page."""
+    page = _active.get("page")
+    platform = _active.get("platform")
+    if not page or page.is_closed():
+        return jsonify(error="店铺浏览器尚未打开，请先打开并登录平台"), 409
+    try:
+        extracted = page.evaluate("""() => {
+          const visible = el => {
+            const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+            return r.width > 0 && r.height > 0 && s.display !== 'none' &&
+              s.visibility !== 'hidden' && Number(s.opacity || 1) > 0;
+          };
+          const clean = s => (s || '').replace(/\\s+/g, ' ').trim();
+          const anchors = [...document.querySelectorAll('a[href]')].filter(a =>
+            visible(a) && clean(a.innerText).length >= 4 &&
+            !/^javascript:/i.test(a.href) && /^https?:/i.test(a.href));
+          const seen = new Set(), out = [];
+          for (const a of anchors) {
+            const title = clean(a.innerText).slice(0, 240);
+            if (!title || seen.has(a.href)) continue;
+            let card = a;
+            for (let n = 0; n < 5 && card.parentElement; n++) {
+              const t = clean(card.innerText);
+              if (t.length >= 12 && t.length <= 1800 &&
+                  /(￥|¥|\\d+(?:\\.\\d{1,2})?元|已售|销量|评价|人付款)/.test(t)) break;
+              card = card.parentElement;
+            }
+            const text = clean(card.innerText).slice(0, 1800);
+            const priceText = (text.match(/[￥¥]\\s*\\d+(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?元/) || [])[0] || '';
+            const sales = (text.match(/(?:已售|销量|付款人数|人付款)\\s*[:：]?\\s*[\\d.,万千+]+[^\\s，,；;]*/i) || [])[0] || '';
+            seen.add(a.href);
+            out.push({title, url:a.href, priceText, displayedSales:sales});
+            if (out.length >= 100) break;
+          }
+          if (!out.length) {
+            const title = clean(document.title);
+            const body = clean(document.body?.innerText).slice(0, 2500);
+            if (title && body) {
+              const priceText = (body.match(/[￥¥]\\s*\\d+(?:,\\d{3})*(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?元/) || [])[0] || '';
+              const sales = (body.match(/(?:已售|销量|付款人数|人付款)\\s*[:：]?\\s*[\\d.,万千+]+[^\\s，,；;]*/i) || [])[0] || '';
+              out.push({title, url:location.href, priceText, displayedSales:sales});
+            }
+          }
+          return {url:location.href, title:document.title, items:out};
+        }""")
+        from datetime import datetime
+        import re
+        stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        records = []
+        for item in extracted.get("items", []):
+            price = None
+            match = re.search(r"([0-9][0-9,]*(?:\.[0-9]{1,2})?)", item.get("priceText", ""))
+            if match:
+                try:
+                    price = float(match.group(1).replace(",", ""))
+                except ValueError:
+                    pass
+            records.append({
+                "platform": platform, "keyword": "", "category": "", "productId": "",
+                "title": item.get("title", "")[:240], "sellerName": "", "price": price,
+                "displayedSales": item.get("displayedSales", "")[:100], "reviewCount": None,
+                "observedAt": stamp, "productUrl": item.get("url", ""),
+                "source": "工作台浏览器可见页面提取（待人工核对）",
+            })
+        return jsonify(ok=True, platform=platform, pageUrl=extracted.get("url", ""),
+                       pageTitle=extracted.get("title", ""), count=len(records), records=records,
+                       note="仅提取当前页面可见文字和链接；字段可能缺失或误判，保存前请人工核对。不会读取 Cookie、密码或隐藏接口。")
+    except Exception as exc:
+        _record_error(f"页面采集失败：{type(exc).__name__}: {exc}")
+        return jsonify(error=f"页面采集失败：{type(exc).__name__}: {exc}"), 500
+
+
 @browser_api.get("/api/browser/status")
 def browser_status():
     page = _active.get("page")
