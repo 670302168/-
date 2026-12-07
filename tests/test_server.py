@@ -31,7 +31,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.get_json()["imported"], 1)
         self.assertEqual(self.client.get("/api/health").get_json()["observations"], 1)
-        self.assertEqual(self.client.get("/api/health").get_json()["appVersion"], "1.8-dev")
+        self.assertEqual(self.client.get("/api/health").get_json()["appVersion"], "1.9-dev")
         records = self.client.get("/api/products").get_json()["records"]
         self.assertEqual(records[0]["productId"], "P-100")
         summary = self.client.get("/api/summary").get_json()
