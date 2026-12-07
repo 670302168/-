@@ -9,6 +9,7 @@
 <div class="card"><div class="filters"><label>平台 <select id="platform"><option value="all">全部平台（分平台排名）</option></select></label><label>时间粒度 <select id="granularity"><option value="hour">小时</option><option value="weekday">星期</option><option value="day">日期</option><option value="week">周</option><option value="month">月份</option></select></label><label>类目 <select id="category"><option value="all">全部类目</option></select></label><button class="btn secondary" id="run">重新分析</button><button class="btn secondary" id="template">下载 CSV 字段模板</button></div><p class="note">小时分析必须导入小时级数据；日汇总数据只能分析日期、周或月份。平台间不直接混排原始销量。</p></div>
 <div class="grid"><div class="card"><b>各时段优选候选</b><p class="note">候选分只在同平台、同类目、同时间桶内比较；样本不足会降级显示。</p><div class="table-wrap"><table><thead><tr><th>平台 / 时段</th><th>商品</th><th>销量/日</th><th>转化率</th><th>估算毛利率</th><th>候选分</th><th>可信度</th><th>状态</th></tr></thead><tbody id="results"><tr><td colspan="8"><div class="empty">请导入平台报表 CSV 后开始分析。当前没有商品数据。</div></td></tr></tbody></table></div></div><div><div class="card"><b>当前时段机会</b><div id="best" class="empty">导入数据后显示各平台、类目、时段的优选候选。</div></div><div class="card"><b>数据质量与提醒</b><div class="log" id="logs"><div>等待导入数据。</div><div>数据字段缺失、样本过少或缺少成本时，将显示对应提醒。</div></div></div></div></div>
 <div class="card"><b>竞品公开信息采集与对比</b><p class="note">把你在平台公开商品页面看到的商品信息整理成 CSV 导入；无需 API。必须记录采集日期和来源，展示销量仅作为页面可见参考。</p><div class="filters"><label>平台 <select id="competitorPlatform"><option value="pdd">拼多多</option><option value="taobao">淘宝/天猫</option><option value="douyin">抖音</option><option value="1688">1688</option><option value="jd">京东</option><option value="kuaishou">快手</option><option value="ozon">Ozon</option></select></label><label class="btn secondary" for="competitorFile">导入竞品 CSV</label><input class="file" id="competitorFile" type="file" accept=".csv,text/csv"><button class="btn secondary" id="captureVisible">从当前店铺页面采集</button><button class="btn" id="saveCaptured" disabled>确认保存采集结果</button><button class="btn secondary" id="competitorTemplate">下载竞品模板</button><button class="btn secondary" id="reloadCompetitors">刷新竞品分析</button></div><div id="capturePreview" class="empty">打开批量上货中心的店铺浏览器并登录后，可尝试提取当前页面可见商品。采集结果先预览，确认后才写入数据库。</div><div id="competitorSummary" class="empty">尚未导入竞品快照。</div></div>
+<div class="card"><b>竞品价格历史追踪</b><p class="note">按平台商品 ID（无 ID 时按链接/标题）归并多次采集快照，展示最近有效价格变化、历史区间和采集次数；未采集日期不会补造数据。</p><div class="filters"><button class="btn secondary" id="reloadPriceHistory">刷新价格历史</button><span class="note" id="priceHistoryStatus">等待读取</span></div><div id="priceHistory" class="empty">导入同一商品在不同日期的竞品快照后，可查看价格变化。</div></div>
 <div class="card"><b>本店商品 · 竞品相似匹配</b><p class="note">系统从本店已导入商品中提取最新记录，与同平台竞品快照进行标题、规格和类目相似度匹配。匹配分数用于筛选，不代表官方同款识别。</p><div class="filters"><label>最低相似度 <select id="matchThreshold"><option value="0.30">30%（宽松）</option><option value="0.50">50%（平衡）</option><option value="0.70">70%（严格）</option></select></label><button class="btn secondary" id="runCompetitorMatch">开始匹配本店商品</button></div><div id="competitorMatches" class="empty">导入本店商品报表和竞品快照后，可开始匹配。</div></div>
 <div class="card"><b>无 API 蓝海机会扫描</b><p class="note">基于已导入的历史销量、增长、成本利润和竞品数量，在同平台同类目内评分。缺少竞品数量时只列为潜力候选，不会误判为蓝海。</p><div id="opportunityList" class="empty">正在分析本地商品数据…</div></div>
 <div class="grid"><div class="card"><b>近期增长趋势</b><p class="note">对比最近 7 个有效观测日与前 7 个有效观测日；至少需要足够的历史样本。</p><div id="trendList" class="empty">导入多日历史数据后显示增长、回落与稳定商品。</div></div><div class="card"><b>历史高表现时段</b><p class="note">按商品统计各小时的历史日均销量；至少 3 个不同日期有记录才纳入。</p><div id="slotList" class="empty">需要小时级数据，日汇总报表无法推断小时高峰。</div></div></div>
@@ -75,6 +76,22 @@ capturedRecords=[];$("saveCaptured").disabled=true;await loadCompetitorSummary()
 }
 $("captureVisible").addEventListener("click",captureVisible);
 $("saveCaptured").addEventListener("click",saveCaptured);
+async function loadPriceHistory(){
+const host=$("priceHistory"),status=$("priceHistoryStatus");if(!host)return;
+try{
+const platform=$("competitorPlatform").value;
+const response=await fetch("/api/competitors/price-history?platform="+encodeURIComponent(platform)+"&limit=100");
+const data=await response.json();if(!response.ok)throw new Error(data.error||"读取失败");
+status.textContent="当前 "+data.count+" 个商品有历史快照";
+if(!data.count){host.className="empty";host.textContent="该平台暂无竞品价格历史。建议对同一商品在不同日期重复采集，才能形成价格走势。";return}
+host.className="";
+host.innerHTML='<div class="table-wrap"><table><thead><tr><th>商品</th><th>最近价格</th><th>上次价格</th><th>变化</th><th>历史区间</th><th>快照数</th><th>首次 / 最近采集</th></tr></thead><tbody>'+data.results.map(x=>{
+const change=x.priceChange===null?"—":(x.priceChange>0?"+":"")+num(x.priceChange)+(x.priceChangePercent===null?"":" ("+(x.priceChangePercent>0?"+":"")+x.priceChangePercent.toFixed(1)+"%)");
+return '<tr><td>'+esc(x.title)+'<div class="note">'+esc(x.sellerName||"")+'</div>'+(x.productUrl&&/^https?:\/\//i.test(x.productUrl)?'<div class="note"><a target="_blank" rel="noopener noreferrer" href="'+esc(x.productUrl)+'">打开商品</a></div>':'')+'</td><td>'+num(x.latestPrice)+'</td><td>'+num(x.previousPrice)+'</td><td>'+change+'</td><td>'+(x.minPrice===null?"—":num(x.minPrice)+" - "+num(x.maxPrice))+'</td><td>'+x.snapshotCount+'（有价格 '+x.pricedSnapshotCount+'）</td><td>'+esc(x.firstObservedAt)+'<div class="note">'+esc(x.lastObservedAt)+'</div></td></tr>';
+}).join("")+'</tbody></table></div><p class="note">'+esc(data.note)+'</p>';
+}catch(error){host.className="empty";host.textContent="价格历史读取失败："+error.message}
+}
+$("reloadPriceHistory").addEventListener("click",loadPriceHistory);
 async function loadCompetitorMatches(){
 const host=$("competitorMatches");if(!host)return;
 try{
@@ -145,8 +162,8 @@ catch(error){$("competitorSummary").textContent="竞品导入失败："+error.me
 });
 $("competitorTemplate").addEventListener("click",()=>{const csv="keyword,category,productId,title,sellerName,price,displayedSales,reviewCount,observedAt,productUrl,source\n";const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="1688AI_竞品公开信息采集模板.csv";a.click();URL.revokeObjectURL(a.href)});
 $("reloadCompetitors").addEventListener("click",loadCompetitorSummary);$("runCompetitorMatch").addEventListener("click",loadCompetitorMatches);
-$("competitorPlatform").addEventListener("change",loadCompetitorSummary);$("competitorPlatform").addEventListener("change",()=>{loadCompetitorMatches()});
+$("competitorPlatform").addEventListener("change",loadCompetitorSummary);$("competitorPlatform").addEventListener("change",()=>{loadCompetitorMatches();loadPriceHistory()});
 $("run").addEventListener("click",analyze);$("platform").addEventListener("change",analyze);$("category").addEventListener("change",analyze);$("granularity").addEventListener("change",analyze);
-loadSaved();loadCompetitorSummary();loadCompetitorMatches();
+loadSaved();loadCompetitorSummary();loadCompetitorMatches();loadPriceHistory();
 $("template").addEventListener("click",()=>{const csv="platform,productId,title,observedAt,category,views,clicks,orders,units,revenue,price,cost,shipping,fees,refundRate,competitorCount,source,sourceMetricNotes,currency,canonicalProductId\n";const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="1688AI_跨平台选品数据模板.csv";a.click();URL.revokeObjectURL(a.href)});
 </script></body></html>
